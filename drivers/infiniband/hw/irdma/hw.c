@@ -2117,6 +2117,10 @@ int irdma_ctrl_init_hw(struct irdma_pci_f *rf)
 			break;
 		rf->init_state = AEQ_CREATED;
 
+		status = pcim_p2pdma_init(rf->pcidev);
+		if (status && status != -EOPNOTSUPP)
+			break;
+
 		return 0;
 	} while (0);
 

@@ -259,6 +259,30 @@ static int irdma_mmap(struct ib_ucontext *context, struct vm_area_struct *vma)
 	return ret;
 }
 
+static int irdma_mmap_get_pfns(struct rdma_user_mmap_entry *rdma_entry,
+			       struct phys_vec *phys_vec,
+			       struct p2pdma_provider **provider)
+{
+	struct irdma_user_mmap_entry *entry = to_irdma_mmap_entry(rdma_entry);
+	struct irdma_ucontext *ucontext = to_ucontext(rdma_entry->ucontext);
+	struct pci_dev *pcidev = ucontext->iwdev->rf->pcidev;
+
+	*provider = pcim_p2pdma_provider(pcidev, 0);
+	if (!*provider)
+		return -EOPNOTSUPP;
+
+	phys_vec->paddr = entry->bar_offset + pci_resource_start(pcidev, 0);
+	phys_vec->len = rdma_entry->npages * PAGE_SIZE;
+
+	return 0;
+}
+
+static struct rdma_user_mmap_entry *
+irdma_pgoff_to_mmap_entry(struct ib_ucontext *context, off_t pg_off)
+{
+	return rdma_user_mmap_entry_get_pgoff(context, pg_off >> PAGE_SHIFT);
+}
+
 /**
  * irdma_alloc_push_page - allocate a push page for qp
  * @iwqp: qp pointer
@@ -5953,6 +5977,8 @@ static const struct ib_device_ops irdma_dev_ops = {
 	.map_mr_sg = irdma_map_mr_sg,
 	.mmap = irdma_mmap,
 	.mmap_free = irdma_mmap_free,
+	.mmap_get_pfns = irdma_mmap_get_pfns,
+	.pgoff_to_mmap_entry = irdma_pgoff_to_mmap_entry,
 	.poll_cq = irdma_poll_cq,
 	.post_recv = irdma_post_recv,
 	.post_send = irdma_post_send,
